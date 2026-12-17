@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html>
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+<style>
+:root{--azul:#172b63;--oro:#c8a45d;--ok:#12813d;--warn:#b26b00;--err:#b3261e;--bg:#f4f5f8}
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.4 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:#111}
+header{background:var(--azul);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:8px}
+header b{font-size:16px;flex:1}
+header input{width:96px;font-size:14px;padding:6px;border-radius:6px;border:0}
+#pend{font-size:12px;background:var(--oro);color:#111;border-radius:10px;padding:2px 8px;display:none}
+#sync{font-size:12px;color:#cfd6ea;padding:4px 14px;background:var(--azul);border-top:1px solid #ffffff22}
+nav{display:flex;background:var(--azul)}
+nav button{flex:1;padding:12px 4px;border:0;background:none;color:#cfd6ea;font-size:15px;border-bottom:3px solid transparent}
+nav button.on{color:#fff;border-color:var(--oro);font-weight:600}
+section{display:none;padding:12px}
+section.on{display:block}
+#reader{width:100%;max-width:480px;margin:0 auto;background:#000;border-radius:10px;overflow:hidden}
+.btn{display:block;width:100%;padding:14px;font-size:17px;border:0;border-radius:10px;background:var(--azul);color:#fff;margin:10px 0;text-align:center}
+.btn.sec{background:#fff;color:var(--azul);border:2px solid var(--azul)}
+.btn.foto{background:var(--oro);color:#111;font-weight:700;padding:18px}
+.btn.sm{display:inline-block;width:auto;padding:8px 12px;font-size:14px;margin:4px 0}
+input.q{width:100%;font-size:17px;padding:12px;border:2px solid #c9cfdd;border-radius:10px}
+#pant{position:fixed;inset:0;display:none;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:24px;color:#fff;z-index:9}
+#pant.OK{background:var(--ok)}#pant.YA_REGISTRADO{background:var(--warn)}#pant.NO_EXISTE,#pant.ERROR{background:var(--err)}
+#pant h1{font-size:40px;margin:0 0 10px}#pant .nom{font-size:24px;font-weight:700}#pant .det{font-size:18px;margin-top:6px;opacity:.95}
+#pant .fam{margin-top:16px;font-size:15px;opacity:.95}
+#pant button{margin-top:22px;padding:14px 30px;font-size:18px;border-radius:10px;border:0;background:#fff;color:#111}
+#toast{position:fixed;left:10px;right:10px;bottom:10px;background:var(--warn);color:#fff;padding:14px;border-radius:10px;display:none;z-index:10;font-size:15px}
+.card{background:#fff;border-radius:10px;padding:12px;margin:10px 0;box-shadow:0 1px 3px #0002}
+.card .t{font-weight:700}.card .s{color:#555;font-size:14px}
+.slots{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.slot{flex:1 1 45%;padding:10px 6px;border-radius:8px;border:2px solid var(--azul);background:#fff;color:var(--azul);font-size:15px}
+.slot.si{background:#e3f3e8;border-color:var(--ok);color:var(--ok)}
+.big{font-size:44px;font-weight:800;color:var(--azul)}
+.row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #e2e5ec}
+.bar{height:10px;background:#e2e5ec;border-radius:5px;overflow:hidden}.bar i{display:block;height:100%;background:var(--oro)}
+.msg{color:#555;font-size:14px;text-align:center;margin:8px 0}
+.load{opacity:.5;pointer-events:none}
+</style>
+</head>
+<body>
+<header><b>Asistencia · Graduación</b><span id="pend"></span><input id="punto" placeholder="Puerta" aria-label="Punto de control"></header>
+<div id="sync">Cargando lista de invitados…</div>
+<nav>
+  <button data-t="esc" class="on">Escanear</button>
+  <button data-t="bus">Buscar</button>
+  <button data-t="resu">Resumen</button>
+</nav>
+
+<section id="esc" class="on">
+  <label class="btn foto" for="foto">📷 Escanear (tomar foto del QR)</label>
+  <input type="file" id="foto" accept="image/*" capture="environment" hidden>
+  <div id="reader"></div>
+  <p class="msg" id="estadoCam">En Android puedes usar la cámara en vivo (escaneo continuo).</p>
+  <button class="btn sec" id="btnCam">Iniciar cámara en vivo</button>
+  <div class="card">
+    <div class="t">Ingresar código a mano</div>
+    <input class="q" id="codMan" placeholder="LS27-XXXXXX" autocapitalize="characters">
+    <button class="btn sm" id="btnCod">Registrar código</button>
+  </div>
+</section>
+
+<section id="bus">
+  <input class="q" id="q" placeholder="Apellido del alumno o del padre…" autocomplete="off">
+  <div id="lista"><p class="msg">Escribe al menos 2 letras.</p></div>
+  <div class="card">
+    <div class="t">Invitado extra (no figura en la lista)</div>
+    <input class="q" id="exNom" placeholder="Nombre del invitado" style="margin-top:8px">
+    <input class="q" id="exRef" placeholder="Familia / alumno de referencia" style="margin-top:8px">
+    <button class="btn sm" id="btnExtra">Registrar extra</button>
+  </div>
+</section>
+
+<section id="resu">
+  <div class="card" style="text-align:center"><div class="big" id="rPres">–</div><div class="s" id="rTot">presentes</div></div>
+  <div class="card" id="rDet"></div>
+  <button class="btn sec" id="btnRes">Actualizar</button>
+</section>
+
+<div id="pant" role="alert"></div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm = s => String(s || '').toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+const ls = {get(k, d){ try{ const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+            set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }};
+const hhmmss = () => new Date().toTimeString().slice(0, 8);
+
+const pt = $('#punto');
+pt.value = ls.get('punto', '');
+pt.onchange = () => ls.set('punto', pt.value);
+const punto = () => pt.value || 'Sin nombre';
+
+// Dentro de Google usa google.script.run; fuera de Google (cámara en vivo) llama a la URL /exec.
+const EN_GOOGLE = !!(window.google && google.script && google.script.run);
+let API = ls.get('api', '');
+const run = (fn, ...a) => EN_GOOGLE
+  ? new Promise((ok, ko) => google.script.run.withSuccessHandler(ok).withFailureHandler(ko)[fn](...a))
+  : fetch(API + '?accion=' + fn + '&args=' + encodeURIComponent(JSON.stringify(a)))
+      .then(r => r.json()).then(j => { if (!j.ok) throw new Error(j.error); return j.data; });
+
+// ===== Datos locales =====
+let INV = {};            // codigo -> invitado
+let FAM = {};            // familia -> [codigos]
+let cola = ls.get('cola', []);   // registros pendientes de subir
+let cargado = false;
+
+function indexar(lista){
+  INV = {}; FAM = {};
+  lista.forEach(i => { INV[i.codigo.toUpperCase()] = i; (FAM[i.familia] = FAM[i.familia] || []).push(i.codigo.toUpperCase()); });
+  // los pendientes de esta sesión siguen marcados
+  cola.forEach(p => { if (p.tipo === 'reg' && INV[p.codigo]) Object.assign(INV[p.codigo], {asistio:true, hora:p.hora, modo:p.modo, punto:p.punto}); });
+}
+async function cargar(){
+  const cache = ls.get('lista', null);
+  if (cache){ indexar(cache); cargado = true; $('#sync').textContent = `Lista en caché (${cache.length}). Actualizando…`; }
+  try{
+    const l = await run('lista');
+    ls.set('lista', l); indexar(l); cargado = true;
+    $('#sync').textContent = `Lista cargada: ${l.length} invitados · ${hhmmss()}`;
+  }catch(e){ $('#sync').textContent = cargado ? 'Sin conexión: usando lista guardada.' : 'Error cargando la lista: ' + e.message; }
+}
+async function sincronizar(){
+  if (!cargado) return;
+  try{
+    const reg = await run('estado');
+    const pendientes = new Set(cola.filter(p => p.tipo === 'reg').map(p => p.codigo));
+    const si = new Set();
+    reg.forEach(([c, hora, modo, p]) => { c = c.toUpperCase(); si.add(c); if (INV[c]) Object.assign(INV[c], {asistio:true, hora, modo, punto:p}); });
+    Object.values(INV).forEach(i => { const c = i.codigo.toUpperCase(); if (!si.has(c) && !pendientes.has(c)) i.asistio = false; });
+    $('#sync').textContent = `Sincronizado ${hhmmss()} · ${reg.length} ingresados`;
+    if ($('#bus').classList.contains('on')) buscar();
+  }catch(e){ $('#sync').textContent = `Sin conexión (${hhmmss()}). Los registros se guardan y se subirán solos.`; }
+}
+
+// ===== Cola de envío (no se pierde nada si cae la señal) =====
+let enviando = false;
+function pintarPend(){ const n = cola.length; $('#pend').style.display = n ? 'inline' : 'none'; $('#pend').textContent = n + ' por subir'; }
+async function procesarCola(){
+  if (enviando || !cola.length) return; enviando = true;
+  try{
+    while (cola.length){
+      const p = cola[0];
+      if (p.tipo === 'reg'){
+        const r = await run('registrar', p.codigo, p.modo, p.punto);
+        if (r.estado === 'YA_REGISTRADO' && r.invitado && r.invitado.punto !== p.punto){
+          toast(`⚠ ${r.invitado.apellidos}, ${r.invitado.nombres} (inv. ${r.invitado.invitado}) ya había ingresado a las ${r.invitado.hora} por ${r.invitado.punto}.`);
+        }
+        if (r.invitado && INV[p.codigo]) Object.assign(INV[p.codigo], {asistio:true, hora:r.invitado.hora, modo:r.invitado.modo, punto:r.invitado.punto});
+      } else if (p.tipo === 'extra'){
+        await run('registrarExtra', p.nombre, p.ref, p.punto);
+      }
+      cola.shift(); ls.set('cola', cola); pintarPend();
+    }
+  }catch(e){ /* sin conexión: se reintenta */ }
+  enviando = false;
+}
+function encolar(p){ cola.push(p); ls.set('cola', cola); pintarPend(); procesarCola(); }
+setInterval(procesarCola, 4000);
+setInterval(sincronizar, 15000);
+
+// ===== Pestañas =====
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => {
+  document.querySelectorAll('nav button').forEach(x => x.classList.toggle('on', x === b));
+  document.querySelectorAll('section').forEach(s => s.classList.toggle('on', s.id === b.dataset.t));
+  if (b.dataset.t !== 'esc') detener();
+  if (b.dataset.t === 'resu') cargarResumen();
+});
+
+// ===== Sonido / avisos =====
+let actx;
+function beep(f, ms){ try{ actx = actx || new (window.AudioContext||window.webkitAudioContext)(); const o=actx.createOscillator(), g=actx.createGain(); o.frequency.value=f; o.connect(g); g.connect(actx.destination); o.start(); setTimeout(()=>o.stop(), ms);}catch(e){} }
+let tt;
+function toast(t){ const el = $('#toast'); el.textContent = t; el.style.display = 'block'; beep(220,400); clearTimeout(tt); tt = setTimeout(()=> el.style.display='none', 9000); el.onclick = () => el.style.display='none'; }
+
+const pantalla = $('#pant');
+function mostrar(r){
+  const t = {OK:'✔ BIENVENIDO', YA_REGISTRADO:'YA INGRESÓ', NO_EXISTE:'✖ QR NO VÁLIDO', ERROR:'✖ ERROR'}[r.estado];
+  let h = `<h1>${t}</h1>`;
+  const i = r.invitado;
+  if (i){
+    h += `<div class="nom">${esc(i.apellidos)}, ${esc(i.nombres)}</div>
+          <div class="det">${esc(i.secc)} · Invitado ${esc(i.invitado)} de 4</div>`;
+    if (r.estado === 'YA_REGISTRADO') h += `<div class="det">Registrado a las ${esc(i.hora)} (${esc(i.modo)} · ${esc(i.punto)})</div>`;
+    const fam = (FAM[i.familia] || []).map(c => INV[c]);
+    if (fam.length){ h += `<div class="fam">Familia: ${fam.filter(f=>f.asistio).length} de ${fam.length} ingresados</div>`; }
+  } else if (r.codigo) h += `<div class="det">${esc(r.codigo)}</div>`;
+  if (r.msg) h += `<div class="det">${esc(r.msg)}</div>`;
+  h += `<button id="sig">Siguiente</button>`;
+  pantalla.className = r.estado; pantalla.innerHTML = h; pantalla.style.display = 'flex';
+  if (r.estado === 'OK'){ beep(880,150); navigator.vibrate && navigator.vibrate(120); }
+  else { beep(220,400); navigator.vibrate && navigator.vibrate([200,100,200]); }
+  document.getElementById('sig').onclick = cerrar;
+  if (r.estado === 'OK') setTimeout(cerrar, 2000);
+}
+let ocupado = false;
+function cerrar(){ pantalla.style.display = 'none'; ocupado = false; }
+
+// ===== Registrar: respuesta instantánea con la lista local =====
+async function registrarCodigo(cod, modo){
+  if (ocupado) return; ocupado = true;
+  cod = String(cod||'').trim().toUpperCase();
+  if (!cargado){   // aún sin lista: ir directo al servidor
+    try{ mostrar(await run('registrar', cod, modo, punto())); } catch(e){ mostrar({estado:'ERROR', msg:e.message}); }
+    return;
+  }
+  const i = INV[cod];
+  if (!i) return mostrar({estado:'NO_EXISTE', codigo:cod});
+  if (i.asistio) return mostrar({estado:'YA_REGISTRADO', invitado:i});
+  Object.assign(i, {asistio:true, hora:hhmmss(), modo, punto:punto()});
+  mostrar({estado:'OK', invitado:i});
+  encolar({tipo:'reg', codigo:cod, modo, punto:punto(), hora:i.hora});
+}
+
+// ===== Cámara =====
+let qr = null, activo = false;
+async function iniciar(){
+  try{
+    qr = qr || new Html5Qrcode('reader');
+    await qr.start({facingMode:'environment'}, {fps:10, qrbox:{width:240,height:240}},
+      txt => { if (!ocupado) registrarCodigo(txt, 'QR'); }, () => {});
+    activo = true; $('#btnCam').textContent = 'Detener cámara'; $('#estadoCam').textContent = 'Apunta al QR de la invitación.';
+  }catch(e){
+    $('#estadoCam').textContent = 'Este celular no permite la cámara en vivo aquí. Usa el botón dorado “Escanear (tomar foto del QR)”.';
+  }
+}
+async function detener(){ if (qr && activo){ try{ await qr.stop(); }catch(e){} activo = false; $('#btnCam').textContent = 'Iniciar cámara en vivo'; } }
+$('#btnCam').onclick = () => activo ? detener() : iniciar();
+
+$('#foto').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try{ await detener(); qr = qr || new Html5Qrcode('reader'); const txt = await qr.scanFile(f, false); registrarCodigo(txt, 'QR'); }
+  catch(err){ mostrar({estado:'ERROR', msg:'No se encontró un QR en la foto. Intenta de nuevo, más cerca y con buena luz.'}); }
+  e.target.value = '';
+};
+$('#btnCod').onclick = () => { const v = $('#codMan').value; if (v.trim()){ registrarCodigo(v, 'MANUAL'); $('#codMan').value=''; } };
+
+// ===== Búsqueda manual (instantánea, en el celular) =====
+let tq;
+$('#q').oninput = () => { clearTimeout(tq); tq = setTimeout(buscar, 150); };
+function buscar(){
+  const q = norm($('#q').value).trim(), L = $('#lista');
+  if (q.length < 2){ L.innerHTML = '<p class="msg">Escribe al menos 2 letras.</p>'; return; }
+  if (!cargado){ L.innerHTML = '<p class="msg">Cargando lista…</p>'; return; }
+  const partes = q.split(/\s+/);
+  const fams = Object.keys(FAM).filter(f => { const a = INV[FAM[f][0]]; const heno = norm([a.apellidos, a.nombres, a.padre, a.secc, ...FAM[f]].join(' ')); return partes.every(p => heno.includes(p)); }).slice(0, 15);
+  if (!fams.length){ L.innerHTML = '<p class="msg">Sin resultados.</p>'; return; }
+  L.innerHTML = fams.map(fk => {
+    const f = FAM[fk].map(c => INV[c]), a = f[0];
+    return `<div class="card"><div class="t">${esc(a.apellidos)}, ${esc(a.nombres)}</div>
+      <div class="s">${esc(a.secc)} · Padre/Madre: ${esc(a.padre)}</div>
+      <div class="slots">${f.map(i => i.asistio
+        ? `<button class="slot si" data-a="${esc(i.codigo)}">Inv. ${esc(i.invitado)} ✔ ${esc(i.hora)}</button>`
+        : `<button class="slot" data-c="${esc(i.codigo)}">Registrar inv. ${esc(i.invitado)}</button>`).join('')}</div></div>`;
+  }).join('');
+}
+$('#lista').onclick = async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.c){ await registrarCodigo(b.dataset.c, 'MANUAL'); buscar(); }
+  else if (b.dataset.a){
+    if (b.dataset.conf){
+      b.classList.add('load');
+      try{ await procesarCola(); await run('anular', b.dataset.a, punto()); const i = INV[b.dataset.a.toUpperCase()]; if (i) i.asistio = false; }
+      catch(err){ toast('No se pudo anular (sin conexión). Intenta de nuevo.'); }
+      buscar();
+    } else { b.dataset.conf = 1; b.textContent = '¿Anular este ingreso? Toca otra vez'; setTimeout(buscar, 4000); }
+  }
+};
+$('#btnExtra').onclick = () => {
+  const n = $('#exNom').value.trim(); if (!n) return;
+  encolar({tipo:'extra', nombre:n, ref:$('#exRef').value.trim(), punto:punto()});
+  mostrar({estado:'OK', msg:'Extra registrado: ' + n}); $('#exNom').value=''; $('#exRef').value='';
+};
+
+// ===== Resumen =====
+async function cargarResumen(){
+  $('#rDet').textContent = 'Actualizando…';
+  try{
+    await procesarCola();
+    const r = await run('resumen');
+    $('#rPres').textContent = r.presentes;
+    $('#rTot').textContent = `presentes de ${r.total} invitados · QR ${r.qr} · manual ${r.manual} · extras ${r.extras}`;
+    $('#rDet').innerHTML = Object.keys(r.porSecc).sort().map(s => { const x = r.porSecc[s], p = Math.round(100*x.presentes/x.total);
+      return `<div class="row"><b>${esc(s)}</b><span>${x.presentes} / ${x.total}</span></div><div class="bar"><i style="width:${p}%"></i></div>`; }).join('');
+  }catch(e){ $('#rDet').textContent = 'Sin conexión. Intenta de nuevo.'; }
+}
+$('#btnRes').onclick = cargarResumen;
+
+if (!EN_GOOGLE && !/\/exec$/.test(API)){
+  $('#sync').innerHTML = '<div style="padding:8px 0">Pega la URL de la app (termina en /exec):</div><input id="apiUrl" class="q" style="color:#111"><button class="btn" id="apiOk">Guardar</button>';
+  $('#apiOk').onclick = () => { const u = $('#apiUrl').value.trim(); if (/^https:\/\/script\.google\.com\/.+\/exec$/.test(u)){ ls.set('api', u); location.reload(); } else { $('#apiUrl').value = ''; $('#apiUrl').placeholder = 'Debe empezar con https://script.google.com y terminar en /exec'; } };
+} else {
+pintarPend();
+cargar().then(() => { procesarCola(); sincronizar(); });
+}
+}
+</script>
+</body>
+</html>
